@@ -1,0 +1,32 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CLOX Multiplayer Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#0c101b;--p:#151d2d;--line:#29364d;--violet:#9270ff;--cyan:#50d9e8;--muted:#aab6ca}
+*{box-sizing:border-box}body{margin:0;padding:20px;background:radial-gradient(circle at 80% 0,#25234c,transparent 38%),var(--bg);color:#f4f6ff;font:15px system-ui}main{max-width:650px;margin:auto}.brand{color:var(--cyan);font-weight:800;letter-spacing:3px}h1{margin:8px 0 3px}.sub,.hint,small{color:var(--muted)}.card{background:var(--p);border:1px solid var(--line);border-radius:17px;padding:16px;margin:14px 0}label{display:block;color:var(--muted);font-size:13px;margin:10px 0 6px}input{width:100%;padding:12px;background:#0b1220;color:white;border:1px solid var(--line);border-radius:10px;font:inherit}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}button{width:100%;padding:13px;margin-top:11px;border:0;border-radius:10px;background:linear-gradient(110deg,var(--violet),#6455d9);color:white;font-weight:700}.secondary{background:#26334a;border:1px solid #3b4c68}.status{color:var(--muted);font-size:13px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#7d8798;margin-right:7px}.on{background:#43dc98}.code{font-size:25px;letter-spacing:4px;color:var(--cyan);font-weight:800}.hidden{display:none}#log{height:180px;overflow:auto;background:#090f1a;border-radius:9px;padding:10px;white-space:pre-wrap;font:12px/1.6 monospace;color:#cbd5e8}.hint{font-size:12px;line-height:1.5}@media(max-width:430px){body{padding:13px}.grid{grid-template-columns:1fr}}
+</style></head><body><main><div class="brand">C L O X / NETWORK LAB</div><h1>Teste Multiplayer</h1><p class="sub">Crie uma sala em um celular e entre nela pelo segundo aparelho.</p>
+<section class="card"><div class="status"><span id="dot" class="dot"></span><span id="state">Desconectado</span></div>
+<div class="grid"><div><label>Nome do jogador</label><input id="name" maxlength="20" value="Jogador 1"></div><div><label>Código da sala</label><input id="room" maxlength="6" placeholder="ABC123"></div></div>
+<button id="create">Criar sala e conectar</button><button class="secondary" id="join">Entrar na sala pelo código</button>
+<div id="info" class="hidden"><small>CÓDIGO PARA O OUTRO CELULAR</small><div id="code" class="code"></div><small id="players"></small></div></section>
+<section class="card"><label>Mensagem para os outros jogadores</label><div class="grid"><input id="msg" placeholder="Digite uma mensagem"><button id="send" disabled>Enviar</button></div><p class="hint">A mensagem deverá aparecer no outro aparelho conectado à mesma sala.</p></section>
+<section class="card"><b>Registro de conexão</b><p id="log">Aguardando ação...</p></section><p class="hint">Teste experimental. Não envie informações pessoais. Salas são temporárias e podem desaparecer quando o servidor reiniciar.</p></main>
+<script>
+const $=x=>document.getElementById(x);let ws=null;
+function log(s){$("log").textContent+="\\n"+new Date().toLocaleTimeString()+" — "+s;$("log").scrollTop=$("log").scrollHeight}
+function state(on,s){$("dot").classList.toggle("on",on);$("state").textContent=s;$("send").disabled=!on}
+function connect(id){if(ws)ws.close();const u=new URL(location.href);u.protocol=u.protocol==="https:"?"wss:":"ws:";u.pathname="/ws";u.search="";u.searchParams.set("room",id);u.searchParams.set("name",$("name").value.trim()||"Jogador");ws=new WebSocket(u);
+state(false,"Conectando...");
+ws.onopen=()=>state(true,"Conectado à sala "+id);
+ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
+if(m.type==="welcome"){$("info").classList.remove("hidden");$("code").textContent=m.room.id;$("players").textContent="Jogadores: "+m.room.players+"/"+m.room.capacity;log("Conectado! Seu ID: "+m.player.id)}
+if(m.type==="player_joined"){log(m.player.name+" entrou na sala.");$("players").textContent="Jogadores: "+m.players}
+if(m.type==="player_left"){log("Um jogador saiu.");$("players").textContent="Jogadores: "+m.players}
+if(m.type==="chat")log("Mensagem recebida: "+(m.data?.text||""))};
+ws.onerror=()=>log("Erro de conexão. Verifique o servidor.");
+ws.onclose=e=>{state(false,"Desconectado");if(e.reason)log(e.reason)}}
+$("create").onclick=async()=>{try{const r=await fetch("/api/rooms",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:"Sala de teste CLOX",gameId:"network-test",capacity:8})});const d=await r.json();if(!r.ok)throw Error(d.error);log("Sala criada: "+d.room.id);connect(d.room.id)}catch(e){log("Falha ao criar sala: "+e.message)}};
+$("join").onclick=()=>{const id=$("room").value.trim().toUpperCase();if(!id)return log("Digite o código da sala.");connect(id)};
+$("send").onclick=()=>{const t=$("msg").value.trim();if(t&&ws&&ws.readyState===1){ws.send(JSON.stringify({type:"chat",data:{text:t}}));log("Você: "+t);$("msg").value=""}};
+$("msg").addEventListener("keydown",e=>{if(e.key==="Enter")$("send").click()});
+if(new URLSearchParams(location.search).get("room"))$("room").value=new URLSearchParams(location.search).get("room");
+fetch("/health").then(r=>r.json()).then(d=>log("CLOX Core "+d.version+" online.")).catch(()=>log("Não foi possível consultar /health."));
+</script></body></html>

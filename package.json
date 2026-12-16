@@ -1,0 +1,16 @@
+{
+  "name": "clox-server-core",
+  "version": "0.2.0",
+  "private": true,
+  "description": "CLOX Core multiplayer browser test",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
